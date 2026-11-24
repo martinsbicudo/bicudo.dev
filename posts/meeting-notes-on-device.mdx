@@ -1,0 +1,32 @@
+---
+title: "Meeting Notes That Stay on the Mac"
+date: "2027-02-25"
+description: "How Murmur, a menu-bar app I wrote, records and transcribes meetings on-device, and the one thing it does send out."
+coverImage: '/images/blog/meeting-notes-on-device.webp'
+---
+
+I work in meetings with teams in the US and Europe, and I wanted notes without a bot joining the call and without handing the audio to a service. So I wrote [Murmur](https://github.com/martinsbicudo/murmur), a macOS menu-bar app. You press a shortcut, have the meeting, press it again, and a Markdown note appears with a summary, decisions, action items and the transcript.
+
+## What leaves the Mac
+
+The audio doesn't. Murmur records the microphone and the Mac's own audio as two separate tracks, mixes them into one `.m4a` with ffmpeg, and transcribes each track with Apple's on-device speech recognition (`SpeechAnalyzer`, which needs macOS 26). The docs say no audio leaves the Mac and that no separate model download or Homebrew package is needed for it. The first time a language is used, macOS downloads its speech model once.
+
+The one thing that does leave is the transcript text, sent to the summary engine. Summaries come only from Claude Code or Codex, through the CLI login that's already on the machine, so there are no API keys and no accounts. Claude Code runs headless in an empty temp folder with no tools, no MCP servers and no saved session; Codex runs read-only and ephemeral. If you're on Claude Code, the transcript goes to Anthropic, and with Codex it goes to OpenAI. I made that a fixed decision: no API-key providers and no local models.
+
+There's no database and no telemetry. A meeting is one `.md` note and one `.m4a` file in `~/MeetingNotes`.
+
+## What on-device transcription made possible
+
+Because recognition runs locally, I could transcribe the two tracks separately at no cost per minute, and that gives speaker labels almost for free. Whatever the microphone heard is **You**, whatever the Mac played is **Others**. It's not voice analysis, so there's no guessing at names, and every remote participant is just "Others".
+
+It also gave me a live transcript. While recording, a floating window shows the text as people talk, and a field under it lets you ask a question about the meeting so far. The window is a preview; the final note is transcribed again from the saved tracks, which the docs say gives more accurate text.
+
+Separate tracks have a downside on speakers instead of headphones: the microphone hears the other participants too, so their speech lands in both tracks, and the recognizer hears the echo badly ("put up a PR" became "have a beer"). Murmur drops a You segment when at least half of its words appear in the Others text around the same time, within a 3-second window. On a real 12-minute call on speakers, the echoes scored 0.55 to 1.0 against 0.0 to 0.33 for my own lines. It can still fail on a very garbled echo, or drop a short reply like "Yes, Tuesday" said while the other person was talking, so headphones are better.
+
+## Never lose the recording
+
+The note is rewritten after each step: first with a "Transcribing" status, then the transcript, then the summary. The raw tracks are deleted only after the note is complete. If the summary fails, say because the CLI is logged out, the note keeps the transcript and says why, and you can reprocess the audio file later.
+
+Recording isn't blocked by optional parts either. If live transcription can't start, the window says so and recording continues, and if the microphone permission is denied, the system audio is still recorded.
+
+It's a Swift Package with no third-party packages, built with the Command Line Tools. The repo is public, and `docs/` covers the architecture, recording, transcription and summaries in more detail.

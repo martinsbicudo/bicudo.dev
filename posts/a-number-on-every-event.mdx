@@ -1,0 +1,34 @@
+---
+title: "A Number on Every Event"
+date: "2027-01-26"
+description: "How sequence numbers let a desktop app replace 88 KB state pushes with small events, and recover after a reconnect."
+coverImage: '/images/blog/a-number-on-every-event.webp'
+---
+
+The desktop app I'm building replaces an earlier app of mine, and the earlier one had a habit: every time something changed, it pushed the whole state to the UI, about 88 KB per change. The rewrite has one rule about this in its plan: the UI receives small typed events, applied in one batch per frame, never the full state.
+
+Small events bring a problem. If the UI misses one, it is wrong, and nothing tells it so. The fix is a number on every event.
+
+## What the number does
+
+Every event carries a monotonic sequence number. A client subscribes to the topics it needs and tells the server the last sequence number it saw. The panel at the top of the screen only takes what it shows, such as lanes, approvals and live summaries. The board window takes more.
+
+If the connection drops, or the UI crashes and restarts, the client subscribes again with its last seen number. The core replays everything after it from the event log, then switches to live. There's no full resync and no lost events.
+
+The log the replay reads from is the append-only table that is already the source of truth for the whole app. The counts and lists the UI shows are projections of it, rebuilt from the log at start. The hub in front of the UI also keeps the last 4,096 events in memory, so a client that was away briefly is served from there.
+
+## Gaps are normal, going backwards is not
+
+The sequence is one counter shared by all topics, so a client following only one topic sees gaps. The same is true after a purge: when the hub purges events from its log, the remaining numbers stay as they were. The client only needs the number to rise within its topic.
+
+A client that has been away longer than the in-memory log reaches gets told so with a `Truncated` reply, which is the cue to read the current state again instead of replaying. The board window has its own version of this. If the queue of updates for it fills up, the app discards what's queued, sends a `Resync` for each subscribed topic and fetches a fresh snapshot of each.
+
+Some events skip the log on purpose. The live text of a session in progress is sent with sequence number 0, so it never lands in the log, a replay never holds it and a reconnect never sees it.
+
+## Slow readers and the transport
+
+Each subscriber gets a bounded queue, and queues coalesce: text deltas are merged and counters are collapsed to their latest value, so a slow window never slows the core.
+
+I also looked at a faster transport and decided against it. A round trip on a local socket costs tens of microseconds and a 1 KB frame about a microsecond to encode, while the slowest part of any run is the model, which takes seconds. Shared memory or XPC would add complexity for no visible gain. The protocol doesn't depend on the transport, so a shared-memory ring could replace the socket later without touching the core or the views.
+
+The board is a web page in a web view, and it never talks to the core directly. The app relays a filtered subset of the same protocol to it as JSON, with sequence numbers included, and the TypeScript types for it are generated from the Rust protocol crate at build time. CI fails if they drift.

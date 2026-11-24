@@ -1,0 +1,34 @@
+---
+title: "Review Is the Bottleneck"
+date: "2026-12-10"
+description: "AI made writing code cheap. What the studies say about the review work that came with it, and how I try to keep it small."
+coverImage: '/images/blog/review-is-the-bottleneck.webp'
+---
+
+AI made writing code cheap. Reviewing it didn't get any cheaper.
+
+A model can produce a 600-line diff in the time it takes me to read the description. Someone still has to read the 600 lines, and that someone is a person with the same hours in the day as before.
+
+## What the numbers say
+
+The data is mixed, and I'd rather show the mix than pick a side.
+
+In 2025, METR ran a randomized trial with 16 experienced open-source developers on [246 real issues in their own repositories](https://metr.org/blog/2025-07-10-early-2025-ai-experienced-os-dev-study/). With AI allowed they took 19% longer. They had expected a 24% speedup, and afterwards they still believed they'd been about 20% faster. METR's own page now calls those results out of date, and its [February 2026 update](https://metr.org/blog/2026-02-24-uplift-update/) says selection effects in the newer study make its estimate unreliable. So I read the 19% as a warning about how poorly we feel our own speed, not as a verdict on the tools.
+
+The Faros AI [productivity paradox report](https://www.faros.ai/blog/ai-productivity-paradox-report-2025) looked at telemetry from more than 10,000 developers. Comparing each team's quarters of lowest and highest AI adoption, high-adoption teams merged 98% more pull requests, and review time went up 91%. Average PR size went up 154%. It's a vendor report with correlations, not an experiment, but the shape is what you'd expect: more diffs, bigger diffs, the same number of reviewers.
+
+DORA's research moved between years. The [2024 report](https://dora.dev/research/2024/dora-report/) found AI adoption hurting delivery stability and throughput. The [2025 report](https://cloud.google.com/blog/products/ai-machine-learning/announcing-the-2025-dora-report), based on nearly 5,000 respondents, found a positive link with throughput but a continuing negative one with stability, and tied it to change volume: without strong automated testing and fast feedback loops, more changes means more instability.
+
+GitClear's analysis of [211 million changed lines](https://www.gitclear.com/ai_assistant_code_quality_2025_research) from 2020 to 2024 found cloned lines rising from 8.3% to 12.3%, while moved lines, the sign of refactoring, fell from 25% to under 10%. That's code a reviewer has to notice is a copy.
+
+## What I do about it
+
+Nothing here is new. It's the old code review advice, and AI made it matter more.
+
+Small diffs first. Google's engineering practices explain why: small changes are [reviewed more quickly, more thoroughly, and are less likely to introduce bugs](https://google.github.io/eng-practices/review/developer/small-cls.html). Agents don't get tired of writing big changes, so the size limit has to come from me.
+
+Spec before code. My [Fail Fast workflow](https://bicudo.dev/fail-fast-ai-workflow) has six stages: a discovery interview, a spec with an out-of-scope section, docs as memory, tests first, code, and end-to-end tests. I review after each one. By the time the code arrives, I've already approved what it's supposed to do, so reviewing it is a comparison against something written down, not a guess at intent.
+
+Tests before code, and read the tests first. The question I ask at that stage is whether the tests could pass without the feature actually working. A test suite I've read and trust lets me spend less attention on each line of the implementation.
+
+The reason for reviewing at every stage is to catch an error close to where it started. A wrong assumption found in the spec is a sentence to change. Found in a finished diff, it can mean rewriting the code and the tests that were built on it.

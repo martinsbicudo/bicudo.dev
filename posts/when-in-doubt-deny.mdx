@@ -1,0 +1,40 @@
+---
+title: "When in Doubt, Deny"
+date: "2026-12-08"
+description: "Designing approvals for AI agents on my Mac taught me that the default answer matters more than the happy path."
+coverImage: '/images/blog/when-in-doubt-deny.webp'
+---
+
+I'm building a desktop app that runs AI coding agents on my Mac. Before an agent does anything risky, the app asks me, and I answer with Allow or Deny on a card.
+
+The happy path is easy. The agent asks, I click, it continues. The harder question is what happens when there is no clear answer.
+
+My rule ended up being one line: any uncertainty denies.
+
+## What counts as uncertainty
+
+No approver available. A timeout. A failed write to the database. An outcome the app can't determine. A dropped channel between processes. Each of these could have been treated as "probably fine", and each one denies instead.
+
+Two settings go with it. The app never starts an agent with the flags that skip permission checks, the ones with names like `--dangerously-skip-permissions`. And every shell command an agent wants to run becomes a card, with no exception for commands that look harmless.
+
+## A pending card is not a yes
+
+A card waits 10 minutes by default (I can set it anywhere from 30 seconds to an hour). When the time runs out, the card counts as denied.
+
+Two minutes before that, the card shows a line saying it's about to expire, and I get a notification. The warning never approves or denies anything. It only tells me the deadline is close, and at the deadline the card still expires as denied.
+
+The card is stored together with the run's state and an event in one transaction, so it survives a crash, a restart and a reboot. If the app comes back and can't resume the run, the card expires instead of waiting for an answer that would no longer mean anything.
+
+## Plugins can only make it stricter
+
+The app lets me add interceptors: small programs that look at an action before it reaches me and can block it or send it to a card. They can't approve anything. If an interceptor answers "allow", or anything outside the expected answers, the app treats it as "ask".
+
+The same applies when an interceptor misbehaves. A timeout (5 seconds by default), a crash, invalid output or output over 64 KB all count as "ask". If an interceptor keeps failing, it keeps turning actions into cards and shows up in my inbox so I can fix or remove it. The app never switches it off on its own, because switching off a check is also a way of loosening it.
+
+Loosening only happens one way: a policy rule I wrote myself.
+
+## Why the default matters more
+
+With AI agents, most failures aren't dramatic. A process dies, a write fails, a timer fires while I'm in a meeting. If each of those quietly becomes "allow", the safety of the whole system depends on nothing ever going wrong.
+
+If each one becomes "deny", the worst case is an agent waiting for me. That costs me a few minutes, and I can live with it.

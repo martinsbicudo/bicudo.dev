@@ -1,0 +1,34 @@
+---
+title: "Test Your Guardrails"
+date: "2027-01-19"
+description: "Why the desktop app I'm building gets tests that plant fake settings and rules, to check that its approval prompt can't be skipped."
+coverImage: '/images/blog/test-your-guardrails.webp'
+---
+
+The desktop app I'm building asks me before an AI coding agent does anything risky. That promise has a weak spot: the agent runs inside Claude Code, and Claude Code has its own permission engine that decides some calls on its own, before anything asks.
+
+By its documentation, that engine approves reads inside the working directories, read-only shell commands like `ls`, and anything that matches an `allow` rule in a settings file. If my app's card only appears when the engine decides to ask, then a settings file I didn't write can turn the card off.
+
+## What the docs say, and what I do about it
+
+[Claude Code's permissions docs](https://code.claude.com/docs/en/permissions) give the evaluation order: deny, then ask, then allow, with the first match deciding. A matching `ask` rule prompts even when a more specific `allow` rule also matches.
+
+So the app writes a settings file for every run. It has an `ask` rule for every tool in a pinned list and no `allow` rules, with hooks and plugins off. The run is started with `--setting-sources` set so that no user, project or local settings file loads at all. The permission mode is `default`, or `plan`, never another. The flag that skips permission checks is never passed, and a test scans every argument list the driver builds to make sure of it.
+
+The app also keeps every "always allow" rule itself. It only ever tells an agent "allow once" or "reject once", so I can see and revoke every remembered decision in one place.
+
+That is a design. It becomes a guarantee only if something checks it.
+
+## Plant it and see
+
+The plan has two layers of tests. The first runs against a fake agent: in a temporary home and a temporary repository, it plants user and project hooks, a plugin, a skill, an `allow` rule, a `.claude/settings.json` and a `.mcp.json`. None of them should fire or load. An `ls`, a read inside the folder, and a call that matches the planted `allow` rule must each still reach the app's policy, and so end up as a card or a decision of mine.
+
+The second layer is a probe that drives the real `claude`. It tells the model to run exactly one given command, then checks the tool result and the exit status, never what the model says about it. I run it by hand, since the agent that builds the app never runs the real program, and again whenever Claude Code updates.
+
+Each run also checks the agent's own init message against everything above. Until that check passes, the app lets through only the init, status and keep-alive lines. Any other line ends the run, and a tool request that comes in early gets a deny.
+
+Checking a real Claude Code 2.1.327 turned up two things that neither the docs nor my settings file had shown. Every run opens a cross-session messaging socket, so other local Claude sessions could send messages into it, unless `--restricted` is passed. And the init message lists built-in plugins even with `enabledPlugins` empty. The first canary run saw one that a list of four known names had missed, so the check now covers the full table of 13.
+
+The plan also says that if the pinned version offers no way to close one of these paths, work stops until I decide. Settings from an organization's managed policy can't be overridden at all, so the app warns when they exist.
+
+As of the last update of my notes, none of the 59 real-`claude` probe cases has been recorded yet. They're all pending until I run them against the installed version.

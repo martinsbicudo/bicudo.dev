@@ -1,0 +1,44 @@
+---
+title: "Questions Before You Accept USDC"
+date: "2027-01-28"
+description: "Stripe lists USDC as a payment method now. What an engineering team should settle before supporting stablecoin payments, with or without Stripe."
+coverImage: '/images/blog/stablecoins-engineering-questions.webp'
+---
+
+Stripe's docs now list stablecoin payments as a payment method. A customer picks Crypto at checkout, gets sent to a Stripe-hosted page to connect a wallet, and the payment [settles in your Stripe balance in your local currency](https://docs.stripe.com/payments/stablecoin-payments). The accepted tokens are USDC on Tempo, Ethereum, Solana, Polygon and Base, plus USDP and USDG for US businesses on a couple of networks. Only US businesses can accept it today; the EU, Hong Kong, Mexico and Switzerland are in private preview.
+
+If your team gets asked to support it, there is more to settle than turning on a toggle. I've been building a payments API that handles USDC and USDT, and most of what follows applies whether you use Stripe, a gateway or your own code. These are the questions I'd settle first.
+
+## What does an amount look like on each network?
+
+A token amount on chain is an integer, and `decimals()` says where the point goes. USDC is usually 6 decimals, so 49.90 is `49900000`. But decimals belong to the contract, not to the token's name. The USDC that Binance bridged to BNB Chain [uses 18](https://coinstats.app/ai/a/fundamental-analysis-binance-bridged-usdc-bnb-smart-chain), so the same `parseUnits('49.90', 6)` is wrong there by twelve orders of magnitude, and every test on a 6-decimal network still passes.
+
+Read `decimals()` from the contract address you trust, once per network, and store it next to the address. Never hardcode 6.
+
+## Which network, and when is it final?
+
+Customers choose the network, and each has its own fees and speed. Ethereum separates a block that was included from one that was finalized, and finality only happens at [epoch boundaries](https://ethereum.org/en/developers/docs/consensus-mechanisms/pos/gasper/). Solana's RPC has its own commitment levels (processed, confirmed, finalized). A transaction seen in the mempool, or in one block, is not the same event as money you can ship against.
+
+Decide per network what state moves an order to paid, and write it down. A single "N confirmations" constant doesn't survive more than one chain.
+
+Related: a payer can send the wrong amount, or the right amount on a network you don't accept. Stripe limits [each payment to 10,000 USD](https://docs.stripe.com/payments/stablecoin-payments) and hides most of this behind a hosted page. If you build the flow yourself, underpayment, overpayment and wrong-network transfers are cases you own.
+
+## Refunds and disputes
+
+Stripe's documentation says [refunds always go back as stablecoins to the customer's original wallet](https://docs.stripe.com/payments/stablecoin-payments), and that there are no chargebacks, because the customer authenticates the payment. That's convenient, and it shifts the burden: a refund is a new outgoing transfer. Someone has to pay the network fee and keep enough balance on that network to send it.
+
+## Frozen addresses
+
+USDC is a contract with an owner-controlled blacklist. In Circle's open-source [contract](https://github.com/circlefin/stablecoin-evm/blob/master/contracts/v1/FiatTokenV1.sol), `transfer` is guarded by `notBlacklisted(msg.sender)` and `notBlacklisted(to)`, so a frozen address can neither send nor receive. USDT's contract also has [blacklist functions](https://www.spark.money/research/stablecoin-blacklisting-sanctions-mechanics) that Tether can call.
+
+A freeze is a token-level event. Sanctions are a legal one, a separate list with separate consequences. A payout system should check the destination against both before it sends, and a received payment should keep working as a record even when the sender's address gets frozen later.
+
+## Reconciliation and accounting
+
+The chain gives you a transaction hash, a block, a sender and an amount. It doesn't give you an order id. Match deposits to orders with a unique address per order, or a reference you control, and keep the hash as the key. Treat repeated notifications about the same transaction as normal.
+
+Accounting depends on how you hold the money. With Stripe you get dollars in your balance and the on-chain details become Stripe's problem. With a wallet you hold tokens, so you'll need cost basis, fee lines, and probably an accountant's opinion in your jurisdiction. That part isn't an engineering question, but it decides which data you have to keep.
+
+## The law, briefly
+
+The GENIUS Act becomes effective on January 18, 2027, and the OCC's [final rule](https://www.occ.gov/news-issuances/bulletins/2026/bulletin-2026-50.html), issued October 21, 2026, takes effect the same day. It covers issuers and the platforms that offer their tokens; BSA, AML and OFAC rules are excluded from that rule and will be handled in a separate rulemaking with Treasury.

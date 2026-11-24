@@ -1,0 +1,36 @@
+---
+title: "Visible Is Not Final"
+date: "2026-12-15"
+description: "Seen, confirmed and settled are three different states, and a payment system that treats them as one will eventually credit something that gets undone."
+coverImage: '/images/blog/visible-is-not-final.webp'
+---
+
+A payment you can see isn't a payment you can keep. Not yet.
+
+The payments API I've been building has to answer a question that sounds trivial: has this customer paid? It took me a while to accept that the honest answer has at least three parts, and that most of the bugs I'd have shipped came from collapsing them into one boolean.
+
+## Seen
+
+The payments in this API are on-chain transfers. A transfer shows up on a block explorer within a couple of seconds, and a webhook handler could mark the order as paid at that moment. The trouble is that the block holding the transfer was just added, and the newest block can still be replaced. If the network briefly disagrees about which block came first, the chain reorganizes, and the transfer can vanish from the version of history that wins.
+
+Card payments have the same split: an authorization isn't a capture, and a capture isn't money in your account yet.
+
+## Deep enough
+
+So the API doesn't credit a transfer when it first sees it. It waits until the block is buried under enough later blocks, and the depth is per network, because networks differ in how they reach agreement and how fast they make blocks.
+
+The numbers, as they stand today: Ethereum 12 blocks. Base and Optimism 15. Arbitrum 120, about 30 seconds. Polygon, BNB Chain and Arc don't use a block count at all, they credit once the block is finalized by the network's own protocol.
+
+The block counts came from a rule I wrote down in the code: pick a wall-clock safety window and divide by the network's average block time, instead of copying one number across chains. For the L2s I used 30 seconds, since the risk there is short reorgs when the sequencer hiccups. A deep attack isn't the worry. On Ethereum, 12 blocks is roughly 144 seconds. That's the common convention for "reasonably safe", and it's well short of actual finality, which on Ethereum comes from [Gasper](https://ethereum.org/en/developers/docs/consensus-mechanisms/pos/gasper/): two thirds of staked ether have to vote for a block to justify it, and it finalizes once another block is justified on top. After that it can't be reverted short of a critical consensus failure.
+
+A charge stays open for up to an hour. I sized that limit off the slowest case, where a safely confirmed Ethereum transfer can take around 15 minutes.
+
+Waiting for depth is invisible to the customer unless you show it. The API rechecks every pending transfer every 2 seconds and publishes a progress event with the blocks seen and the blocks required, so a checkout can show a bar moving instead of a spinner that looks like nothing happened.
+
+## Settled
+
+Even a final transfer isn't yet money in the merchant's wallet. In this design the customer pays to an address owned by a split contract, and moving the funds out to the merchant is a second transaction, which the API starts after a short grace period. So the charge carries two fields. `status` says whether the payment was detected and credited. `settlementStatus` says whether the payout actually completed.
+
+The docs I wrote put this one in bold, since it's the sentence people skim past: `status: confirmed` means the transfer was seen, not that the merchant has the money. A shop that ships a physical item on `confirmed` is making a reasonable bet. A platform that lets a user withdraw funds on `confirmed` should be watching `settled`.
+
+None of this is specific to blockchains. Any system that takes a weak signal first and a stronger one later has the same problem. Name each state, say what moves it forward, and let the consumer pick the one their action needs. Collapsing them into "paid" works until the first state is the one that gets undone.

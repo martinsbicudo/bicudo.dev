@@ -1,0 +1,46 @@
+---
+title: "A Webhook Isn't a Receipt"
+date: "2026-12-01"
+description: "What building the sending side of a webhook system taught me about receiving one."
+coverImage: '/images/blog/webhook-is-not-a-receipt.webp'
+---
+
+A webhook isn't a receipt. It's a delivery attempt.
+
+I learned that by building the sending side, for the payments API I've been working on. Once you write the code that retries, signs and gives up, you look at the receiving side differently. Some deliveries arrive twice, some arrive late, and some aren't from who they say they are.
+
+None of this is specific to payments. If you receive webhooks from anyone, the same things apply.
+
+## It will arrive twice
+
+Each delivery has an 8-second timeout. If your endpoint processes the event and answers in 8.1 seconds, the sender sees a timeout and schedules a retry. From the sender's side the delivery failed. From yours it already happened.
+
+The sender can't fix that. Over HTTP, the honest promise is at-least-once delivery, and duplicates have to be absorbed by the handler.
+
+So every event carries an `id`, also sent as a header, and the handler should be idempotent on it. An upsert keyed on the event id is safe to run twice. A handler that increments a counter is not.
+
+## Your endpoint is public
+
+Anyone who finds your webhook URL can send it a well-formed POST. The signature is the only thing that separates a real delivery from that, and two details matter more than they look.
+
+The first is what gets signed. The signature is an HMAC-SHA256 over `${timestamp}.${rawBody}`, the same idea Stripe uses. If it covered only the body, anyone who captured one real delivery, from a proxy log for example, could send it again forever and it would still validate. With the timestamp inside the signature, a replay only works within the tolerance window, 5 minutes by default.
+
+The second is which bytes you verify. Most Node frameworks parse the JSON before your handler runs, and a re-serialized object can differ in whitespace or key order, so the HMAC stops matching. In Express that means `express.raw({ type: 'application/json' })` on that one route instead of `express.json()`.
+
+Compare the signatures with a constant-time function (`crypto.timingSafeEqual` in Node, `hmac.compare_digest` in Python), never with `===`.
+
+The tolerance window makes replays harder, but a replay sent inside those 5 minutes still passes both checks. That's one more reason to dedupe on the event id.
+
+## The URL can change under you
+
+This one only exists on the sending side. A webhook URL is validated when it's registered: HTTPS, a public address, no private IPs. That isn't enough, because DNS can later point the same hostname somewhere else, including an address inside your own network.
+
+So the check runs again before every delivery attempt, and deliveries never follow redirects. Both are the same guard against SSRF, applied at the one place every delivery goes through.
+
+## Retries need an end
+
+Retrying forever only hides a broken endpoint. The schedule I chose is five attempts: right away, then after 5 minutes, 30 minutes, 2 hours and 24 hours. After the fifth failure the delivery is marked as failed, and it can be retried by hand once the endpoint is back.
+
+The endpoint's health is an event too. When a delivery runs out of retries, or when an endpoint's failure ratio over the last 24 hours crosses 20%, the customer gets an event about it, so a broken integration shows up without anyone polling a delivery log.
+
+Those health events never produce health events about their own delivery. Without that rule, a broken endpoint subscribed to them would generate an endless stream of "delivery failed" about "delivery failed".

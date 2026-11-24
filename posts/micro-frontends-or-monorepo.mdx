@@ -1,0 +1,38 @@
+---
+title: "Micro Frontends or a Monorepo"
+date: "2027-01-12"
+description: "I've shipped micro frontends twice and now work in a Turborepo monorepo. What I'd ask before choosing either."
+coverImage: '/images/blog/micro-frontends-or-monorepo.webp'
+---
+
+I've shipped micro frontends twice: at PagBank, where I built the Minha Conta and Sacola areas that way, and at a digital bank, where I led an Internet Banking frontend built on Webpack Module Federation. Today I work in a Turborepo monorepo.
+
+Those aren't exact opposites, and that is the first thing to settle. A monorepo is about where code lives. Micro frontends are about how an application is split and deployed. You can have micro frontends inside a monorepo, and the Next.js docs on Multi-Zones mention exactly that setup.
+
+## What micro frontends buy
+
+Martin Fowler's [article on micro frontends](https://martinfowler.com/articles/micro-frontends.html) lists the benefits plainly: smaller and more cohesive codebases, autonomous teams that own a feature end to end, smaller deployments with less risk, and the ability to upgrade or rewrite parts of a frontend incrementally.
+
+The costs are in the same article. Independent bundles can duplicate dependencies and make users download more. Sharing a library across them means every team uses compatible versions of it. Shared components need a clear owner or they turn into what he calls a hodge-podge of inconsistent code. And there is simply more to manage: pipelines, repositories, servers, domains.
+
+[Module Federation](https://webpack.js.org/concepts/module-federation/) is one way to do the integration. Separate builds expose and consume modules at runtime, and shared dependencies are negotiated through a share scope, where a consumer gets the highest version that satisfies its range. The docs are direct about the sharp edges: each build needs a unique name, a shared module that was already loaded can't be replaced by a late one, and there is no warning when that happens.
+
+[Next.js Multi-Zones](https://nextjs.org/docs/app/guides/multi-zones) is the lighter option when everything is already Next.js. Each zone is a normal Next.js app serving a set of paths under one domain. The docs spell out the trade-off: moving between zones is a hard navigation that reloads the page, so pages that are visited together should live in the same zone. Links across zones use a plain anchor tag instead of `<Link>`.
+
+## What a monorepo buys
+
+The Turborepo docs describe [a build system for monorepos](https://turborepo.dev/docs): tasks are ordered by their dependencies, independent work runs in parallel, and a cache means CI doesn't repeat work it has already done. It uses the existing `package.json` scripts and one `turbo.json`, and it can be adopted gradually.
+
+What a monorepo doesn't give you is independent deployment by itself. One repository with one build and one release is still one release. The code is shared easily and the teams still ship together.
+
+## How I'd choose
+
+Three questions, in this order.
+
+Do separate teams need to release on separate schedules, without asking each other? If not, micro frontends are mostly cost. If yes, the independence is the point, and I'd accept the duplication and the version coordination to get it.
+
+Are the pages visited together? A user moving between two zones of an app feels a page reload. Splitting along a seam the user crosses constantly is a poor place to cut.
+
+Is the shared code actually shared? A design system, types or an API client belong in a package either way. That part of the answer is a monorepo, with or without micro frontends on top.
+
+If the answer to the first question is no, I'd start with one Next.js app in a monorepo and split later. Splitting an application that already works is a smaller job than keeping a premature split coherent.

@@ -1,0 +1,45 @@
+---
+title: "Your Next API Consumer Is an Agent"
+date: "2027-01-07"
+description: "What changes when the reader of your API docs is an AI agent: llms.txt, an MCP server, errors a program can branch on, and a spec generated from the code."
+coverImage: '/images/blog/your-next-api-consumer-is-an-agent.webp'
+---
+
+Your next API consumer won't read your docs page.
+
+An agent that needs to call your API will fetch some text, decide what to do, and call it. If the text is a page full of navigation, tabs and code samples, most of what it fetches is noise. I've been around two projects that deal with this: the docs of a payments API I work on, and an open-source plugin that generates API docs from code.
+
+## Give it something to read
+
+[llms.txt](https://llmstxt.org/) is a proposal by Jeremy Howard from September 2024. It's a Markdown file at the root of a site: a title, a short summary and sections of links to the pages that matter. An "Optional" section marks links an agent can skip when its context is tight. It's still only a proposal, and nothing guarantees that a given agent looks for the file.
+
+The docs for the payments API publish two files. `llms.txt` is a link index of every page. `llms-full.txt` is the full content of every page in one plain-text file, so an agent can take the whole integration guide in one request without scraping HTML. Both are regenerated on every deploy, which matters more than it sounds: a file someone has to remember to update will drift from the docs the first busy week. Each of the SDKs publishes its own pair the same way.
+
+## Give it something to call
+
+Reading docs and acting on an account are different jobs. The [Model Context Protocol](https://modelcontextprotocol.io/specification/2025-11-25) is an open protocol, built on JSON-RPC 2.0, where a server offers tools, resources and prompts to an AI application. The tools are functions the model can execute.
+
+The payments API has an MCP server that runs on the developer's own machine, started by the client over stdio. Every tool is a thin wrapper around one SDK method, so the same scopes, rate limits and errors apply as in any other integration. Two choices there come from the spec's own warning that tools are arbitrary code execution:
+
+→ In live mode, write tools are never registered. The assistant can't call what doesn't exist, whatever text it reads back from the API.
+→ Some things are left out on purpose: releasing or refunding an escrow, changing webhooks or recipients. Those stay with a person.
+
+Responses are parsed through the published type schemas before the assistant sees them, and unknown fields are dropped.
+
+My own open-source project, [vitek-plugin](https://github.com/martinsbicudo/vitek-plugin), goes the other direction. It's a Vite plugin for file-based HTTP APIs that generates OpenAPI and AsyncAPI documentation, typed clients, and an MCP server (`vitek mcp`) from the route files. The point is that the machine-readable description comes out of the same code the API runs on, so there isn't a second copy to keep in sync.
+
+## Errors a program can branch on
+
+An agent will hit your error responses more often than a person does, and it can't squint at a message. The error shape in the payments API is the same on every endpoint:
+
+```json
+{
+  "error": {
+    "code": "validation_error",
+    "message": "amount must be positive",
+    "param": "amount"
+  }
+}
+```
+
+`code` is stable and meant to be branched on. `message` is for logs. `param` names the field when there is one. The codes are listed per endpoint in the OpenAPI spec, so an agent can read which failures a call can produce before making it.

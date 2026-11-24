@@ -1,0 +1,40 @@
+---
+title: "A Design System Your AI Can Read"
+date: "2026-12-03"
+description: "Tokens in one file, rules where the agent looks, and checks that run without a screen, with what the docs say about each piece."
+coverImage: '/images/blog/design-system-for-ai.webp'
+---
+
+Ask a coding agent for a new screen and it will make reasonable choices: a grey close to yours, a radius close to yours. Each is fine on its own. Together they're a second design system that nobody approved.
+
+A design system used to be written mostly for people. Now an agent writes a good part of the UI, and it only follows what it can read in the repository. I read the docs of the tools involved and compared them with what I do in two projects: the payments product I work on, which has a site, a dashboard and a checkout, and the desktop app I'm building.
+
+## One source for tokens
+
+The checkout in the payments product mirrored the brand's tokens in its own stylesheet instead of importing them. At some point it also had its own gold accent, while the site and the dashboard used sand. Taking the gold out meant going through six places. An agent working in the checkout reads the checkout's stylesheet, so a copy that drifted is exactly what it will copy next.
+
+The [Design Tokens Community Group](https://www.designtokens.org/) now has a stable format, version 2025.10, so a plain JSON file is a reasonable thing to build on. In the desktop app, colours, type, radii, spacing, shadows and motion live once in a `tokens.json` in that format. A build step generates everything else from it: Rust constants for the native UI, and CSS variables, TypeScript constants and the Tailwind theme for the web UI. CI fails if any generated file is stale, so nobody, human or agent, can edit a generated file and get away with it.
+
+Every token also has a `$description` that says where it's used, which is more useful to an agent than a hex value.
+
+## Rules in the file the agent reads
+
+Some rules don't fit in a token. Claude Code loads `CLAUDE.md` at the start of every session, and [its docs](https://code.claude.com/docs/en/memory) say these files are context, not enforced configuration: the more specific and concise the instructions, the more consistently they're followed, and aim for under 200 lines per file. Other agents read [AGENTS.md](https://agents.md), an open format described as "a README for agents", and Claude Code can read it in place of `CLAUDE.md`.
+
+For the checkout, the project's `CLAUDE.md` says the visual language follows the site and the dashboard, "not its own palette". It names the brand colour as the only accent, lists the few semantic colours that may differ, says buttons have a 12 px radius and are never pills, and says every loading indicator is the brand's animated orb, never a CSS spinner.
+
+An agent left alone will reach for a spinner, because it's the obvious choice.
+
+## Give the agent the components, and checks it can run
+
+Written rules only go so far, so the components should be reachable too. Storybook has an [MCP server and component manifests](https://storybook.js.org/docs/ai) that let an agent look up component information, generate stories and run component tests; the docs describe these AI features as a preview, with the components manifest off by default. The [shadcn registry](https://ui.shadcn.com/docs/registry) lets you host your own components and rules, and its [MCP server](https://ui.shadcn.com/docs/mcp) lets an assistant browse, search and install from them. The [Figma MCP server](https://developers.figma.com/docs/figma-mcp-server/) can pull variables, components and layout data into the IDE, and Code Connect reuses your real components.
+
+An agent can't look at a screen the way I do, so the rules that matter most have to be checks it can run. In the desktop app, every pair of theme tokens is checked for contrast in CI: 7:1 for primary text, 4.5:1 for other text and status colours, 3:1 for input borders. Each component has Storybook stories with accessibility checks, interaction tests and Playwright visual snapshots, and a snapshot fails on any change nobody reviewed.
+
+## Where Paper fits
+
+Paper is a design tool whose canvas is HTML and CSS, and [its tokens](https://paper.design/docs/tokens) are CSS variables, with a mapping to Tailwind. The design and the code describe a colour the same way.
+
+Paper also runs an [MCP server](https://paper.design/docs/mcp), so an agent like Claude Code can read and write the open file. Its docs describe an agent creating tokens from the CSS variables in a codebase, and turning a selected frame into code, with React and Tailwind as the example. So the CSS variables generated from `tokens.json` can go into the design, and a frame can come back as code using the same variables.
+
+There's a limit worth knowing. Paper doesn't have shared libraries yet, so tokens copied from one file to another don't update when the original changes, and theme modes such as dark are only on its roadmap. That's the same drift as the checkout's stylesheet, so for now the token file in the repository has to stay the source, and Paper reads from it.

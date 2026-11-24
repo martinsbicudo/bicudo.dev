@@ -1,0 +1,28 @@
+---
+title: "A Second AI Checks the First"
+date: "2027-02-04"
+description: "I have a fresh AI session verify the work of the one that did it. What the setup looks like, and what research says about models judging their own output."
+coverImage: '/images/blog/a-second-ai-checks-the-first.webp'
+---
+
+I have a second AI check the first one's work. Over a 14-day measurement, it rejected about a third of the "done" claims.
+
+That number comes from my own setup, not from a study, and it counts what the checker refuted, not whether every refusal was right. Some of them may have been the checker being wrong.
+
+## The setup
+
+It's a pattern with three roles. A main session on the strongest model plans and reviews. Cheaper models do the execution: a mid-size one for work that takes judgment, the smallest for reconnaissance and mechanical edits. When an executor says a task is finished, a separate session with fresh context checks the outcome. It starts without the executor's context.
+
+The fresh context is the part that matters. An executor that has just spent a long run on a change has a story about why it works. A verifier that starts from the task description and the repository has to rebuild that story, or fail to.
+
+The measurement came from tuning cost. Over those 14 days, the most expensive model's subagents were 66% of all spend. I cut back where I could: a narrower definition of what gets the security-focused agents, one review of a plan instead of several rounds, smaller slices of work. The verifier I left alone, because refuting a third of claims is what it's there for.
+
+## What the research says about this
+
+There's a good reason not to let a model grade itself. In ["Large Language Models Cannot Self-Correct Reasoning Yet"](https://arxiv.org/abs/2310.01798), the authors found that models struggle to correct their own answers without external feedback, and sometimes get worse when they try.
+
+Models used as judges have their own biases. The [MT-Bench paper](https://arxiv.org/abs/2306.05685) lists position bias, verbosity bias, self-enhancement bias and limited reasoning ability, while also reporting that a strong judge like GPT-4 agrees with humans over 80% of the time, about as often as humans agree with each other. Another study, ["Self-Preference Bias in LLM-as-a-Judge"](https://arxiv.org/abs/2410.21819), found GPT-4 rates outputs higher when they're familiar to it, measured as lower perplexity, even when it didn't write them.
+
+Those results are why the checker is a separate session, so it isn't grading its own reasoning. They also point at how to use it. A request like "is this good?" invites the verbosity and familiarity biases above. A concrete claim, say "this endpoint returns 404 for unknown ids", can be answered by running a test, a request or a grep.
+
+Even so, a second model shares some blind spots with the first and can be wrong with the same confidence. In my setup the verifier's findings don't settle anything by themselves. After one re-review per slice, the main session decides what to do with whatever is left. And the checks I trust most are still the ones fixed before any code existed: the spec and the tests I approved, as in my [Fail Fast workflow](https://bicudo.dev/fail-fast-ai-workflow).

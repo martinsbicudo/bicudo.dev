@@ -1,0 +1,36 @@
+---
+title: "Users Type the Wrong Amount"
+date: "2027-01-14"
+description: "When the payer chooses the amount, some of them get it wrong. The rules for paying too little or too much have to exist before the first one does."
+coverImage: '/images/blog/users-type-the-wrong-amount.webp'
+---
+
+When users type the amount they're paying, some of them add a zero. Others pay a little less, because an exchange between them and you took a cut.
+
+With a card, the amount is never wrong. The merchant sets 49.01, the card network charges 49.01, and that's the end of it. In the payments API I've been building, the customer sends a transfer from their own wallet or from an exchange, and the amount is whatever they typed or pasted. Nothing stops 48.75 from arriving against a charge of 49.01.
+
+So the system needs a rule for that before the first case shows up. "Somebody will look at it" isn't a rule.
+
+## Short
+
+Transfers add up. A customer who sends 30 and then 19.01 has paid 49.01, and the charge confirms. Ignoring the first transfer because it wasn't enough alone would make the customer pay for the same order twice.
+
+While the charge is still open and the total is short, the status is `partially_paid`, and a `charge.partially_paid` webhook fires. That's the merchant's chance to ask for the rest. If the deadline passes and the total is still short, the charge ends as `underpaid`. Whatever did arrive still pays out to the merchant's wallet.
+
+The deadline matters here. Every charge has a fixed `expiresIn`, required at creation and capped at an hour. There's no state where a half-paid charge stays open forever waiting for someone to notice it.
+
+What to do with an underpaid charge is the merchant's call, and there are three rules to pick from. Accept it when the gap is small. Ask for the rest with a new charge for the difference. Or refund it from their own wallet. The API can't choose, because it doesn't know whether being 0.26 short on 49.01 matters to this business.
+
+## Over
+
+An overpayment confirms normally. The charge reaches `confirmed`, `isOverpaid` becomes `true`, `amountReceived` holds the real total, and `charge.overpaid` fires alongside the confirmation. It's a signal on top of the state, never a state of its own, so a handler that only cares about "was it paid" doesn't have to know overpayment exists.
+
+The API never refunds the difference automatically, because of how the money moves. The address a customer pays is an immutable split contract that the customer isn't a recipient of, and I never hold the funds, so there's nothing to refund from. The merchant has to send the money back from their own wallet. And it should go to an address the customer gives them, because a transfer sent from an exchange didn't come from a wallet the customer controls.
+
+The one exception is a charge created with escrow. Its funds sit in a Safe until a release is signed, so the whole balance can still go back to the payer before settlement. That's all or nothing, decided before the payout. It isn't a partial refund of money already paid out.
+
+## The rounding case
+
+There's a smaller version of the same problem inside the system. If what's left to pay can't be written in the selected token's smallest unit, say a remainder of 0.0000001 on a token with six decimals, the payment instruction rounds up to the next unit, 0.000001. The amount credited is never rounded up. So the rounding can produce a tiny overpayment, which the overpayment rule above already covers, and it can never produce a credit the customer didn't send.
+
+The three states in the API are `partially_paid`, `underpaid` and `overpaid`, and each one exists so that the answer to "what now?" is a field you can read.

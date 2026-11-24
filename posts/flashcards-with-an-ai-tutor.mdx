@@ -1,0 +1,28 @@
+---
+title: "Flashcards With an AI Tutor"
+date: "2026-12-22"
+description: "I work in English every day without it being my first language, so I built a flashcard app for myself, with an AI tutor that stays out of the scheduling."
+coverImage: '/images/blog/flashcards-with-an-ai-tutor.webp'
+---
+
+Portuguese is my first language and I work in English every day, with teams in the US and Europe. Since English isn't my first language, I wanted a place to practice the words I need. It's a holiday week, so instead of work I'll write about the side project that came out of that: [Glean](https://github.com/martinsbicudo/glean), a flashcard app for macOS that I built for myself.
+
+## What it does
+
+Each language you study lives in its own space, with its own cards, history and daily goal. A card has translations into your language, a definition, IPA and example sentences, and you can review it in both directions: from the word to its meaning, or from the meaning back to the word, optionally typing the answer. Reviews are scheduled with spaced repetition, using the SM-2 algorithm, and the app reminds you when cards are due.
+
+Pronunciation uses Apple's on-device speech recognition. The docs are specific about what that means: it tells you whether you were understood, word by word, and Glean never claims to grade individual sounds. There's also a shadowing mode, where you hear a phrase and recording starts when it ends.
+
+## The AI part
+
+The tutor is a set of buttons, and your session stays yours. You can ask for cards in a chat ("10 phrasal verbs for travel", or paste a text), ask a question about a card, or write a sentence with the word and have it checked. For a wrong sentence you get a fixed version, a short explanation in your own language and a couple of more natural options. Nothing is saved until you tick the cards you want and press Add.
+
+The scheduler stays deterministic. The AI never changes an interval; it reads your review history to write cards and to coach. A coach screen sends a report of what you keep getting wrong (the hardest cards, pronunciation misses, incorrect sentences) and gets back a summary, weak spots, tips and up to six new cards aimed at them. The weak spots are then added to the learner profile in later prompts, so new cards lean toward what you actually forget.
+
+Glean has no API key to manage. It runs the [Claude Code](https://claude.com/claude-code) or [Codex](https://github.com/openai/codex) CLI that you're already signed in to, headless and with no tools, so it uses the plan you already have. Choose "None" in settings and the app still works, with every AI button disabled.
+
+## Small decisions
+
+Your data is plain JSON in `~/Glean`, so you can back it up, sync it or edit `cards.json` by hand. There are no accounts and no telemetry. The only traffic is the text of an AI request, a card or a sentence or your study history for the coach, sent to Anthropic or OpenAI depending on the CLI you picked. Pronunciation recognition stays on the Mac.
+
+It's a small native Swift app with no dependencies beyond Apple frameworks, built from source with `make install`; there's no prebuilt download. The repo is public, and the README and `docs/` explain the rest.

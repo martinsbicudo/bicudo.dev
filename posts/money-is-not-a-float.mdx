@@ -1,0 +1,56 @@
+---
+title: "Money Is Not a Float"
+date: "2027-02-02"
+description: "Integer base units, one conversion function, rounding written down and writes refused when they don't fit."
+coverImage: '/images/blog/money-is-not-a-float.webp'
+---
+
+I don't store money as a float anywhere. Two projects of mine handle amounts, a payments API and a desktop app, and both keep money as whole numbers of a small base unit.
+
+The reason fits in one line of JavaScript:
+
+```js
+0.1 + 0.2   // 0.30000000000000004
+```
+
+That isn't a JavaScript quirk. A binary float can't hold 0.1 exactly, because in base 2 it's an infinite repeating fraction. Goldberg's classic paper on floating-point arithmetic [shows it](https://docs.oracle.com/cd/E19957-01/806-3568/ncg_goldberg.html), at 24 bits of precision, as roughly 1.10011001100110011001101 × 2⁻⁴. And [floating-point-gui.de](https://floating-point-gui.de/basic/) puts it plainly: numbers like 0.1, 0.2 or 0.3 can't be represented accurately at all. Its advice for money is a decimal type, or integers if you don't have one.
+
+I went with integers.
+
+## Base units, and which ones
+
+The desktop app tracks estimated spend, with a daily and a monthly cap. Every amount is an integer count of millionths of a dollar. The settings page doesn't turn `5.25` into a float. It reads it as text and produces `5_250_000`, and the app's notch display prints cents with integer division. A cap has to be at least one cent, at most $100,000, and a whole number of cents.
+
+The second project sits on top of the payments API and uses the same idea, with a 6-place unit: 1 USD is 1,000,000 micro-units, and the amount is a `BigInt` that never meets a float. A price arrives as a string and goes through one function:
+
+```ts
+const DECIMAL_PATTERN = /^(\d+)(?:\.(\d{1,6}))?$/
+
+export function microsFromDecimalString(value: string): bigint {
+  const match = DECIMAL_PATTERN.exec(value)
+  if (!match) {
+    throw new RangeError(`Expected a positive decimal with at most 6 places, got "${value}"`)
+  }
+  const whole = match[1] ?? '0'
+  const fraction = (match[2] ?? '').padEnd(6, '0')
+  return assertValidMicros(BigInt(whole) * MICROS_PER_UNIT + BigInt(fraction))
+}
+```
+
+Six places because that's what the API accepts for an amount, and what the common stablecoins use. Stripe does the same thing with a different unit: its API [takes the smallest unit of the currency](https://docs.stripe.com/currencies), so 1099 charges 10.99 USD and 10 charges 10 JPY. The unit isn't universal, which is the point of the next section.
+
+## Decimals aren't the same everywhere
+
+On the payments API, USDC and USDT have 6 decimals on every network it supports except BNB Chain, where both have 18. A 6-decimal assumption can pass every test on seven networks and be wrong on the eighth. I know because it happened to me: a decimals bug is why BNB payment processing was switched off in the API for a while before it was re-enabled.
+
+Now a token's decimals come from a catalog keyed on token, network and environment, and the old global decimals constant is marked as not to be used for payment math. Verified receipts store the raw `uint256` amount as an integer string next to the contract address and the decimals.
+
+## Rounding is a rule, not an accident
+
+I wrote down a rule for every place where precision can get lost. If a remainder can't be expressed in a token's smallest unit, the payment instruction rounds up to the next unit, and the amount credited is never rounded up. The pattern above rejects anything past the sixth decimal on the way in, because I'd rather fail a request than drop digits quietly. The API truncates anything more precise than that, so my parser refuses it first.
+
+Some inputs fail outright. The test file for that function lists `-1`, `0`, `0.000000`, an empty string, `1.`, `.5`, `1e3`, a leading space and `1,5`, and each one throws. There's also a ceiling, so an amount can't grow past a fixed maximum.
+
+The same goes for writes. In the desktop app the core validates every budget write, whatever the page sent. It refuses a bad one and stores nothing. It also writes the daily cap, monthly cap and warning level together, so a refused write can't leave half a change behind.
+
+One float does survive, at the edge. The payments API takes an amount as a JSON number, so the single conversion function ends with `Number(...)` on a decimal string with at most six places. It's the only place a number appears, and a test pins that 49,900,000 micro-units come out as exactly 49.9.

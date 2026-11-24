@@ -1,0 +1,32 @@
+---
+title: "Uptime Is a Frontend Job"
+date: "2027-01-21"
+description: "What 99.9% means in minutes, and why a checkout that is up on the server can still be down for the user."
+coverImage: '/images/blog/uptime-is-a-frontend-job.webp'
+---
+
+At PagBank, the core account and checkout areas I worked on were kept at 99.9% uptime. That number sounds like infrastructure. A lot of it was frontend work.
+
+## What 99.9% allows
+
+Over a 30-day month, 99.9% leaves 43.2 minutes of downtime: 30 days × 24 hours × 60 minutes is 43,200 minutes, and 0.1% of that is 43.2. In a 31-day month it is 44.6 minutes. Over a year it is about 8.8 hours.
+
+That is a small budget, and it is the same idea as the error budget in Google's [SLO document template](https://sre.google/workbook/slo-document/): the budget is 100% minus the objective, and the team acts when it runs out. One bad release that breaks the pay button for an hour spends all of it, and a bit more.
+
+## Up on the server, down for the user
+
+A server-side health check can be green while the user can't pay. The API answers 200, but a deploy can ship a script error and the button does nothing. A third-party script can fail to load and block the form. A renamed field can make the response render as an empty page.
+
+Nothing here shows up as a failed request on the server. It shows up in the browser, which is why the browser needs its own measurement.
+
+That is what [MDN's guide to RUM and synthetic monitoring](https://developer.mozilla.org/en-US/docs/Web/Performance/Guides/Rum-vs-Synthetic) separates. Real user monitoring measures real users' machines, whatever device, browser, network or location, and it is best for long-term trends. Synthetic monitoring runs automated traffic in a controlled environment. MDN calls it fairly easy and inexpensive, well suited to catching regressions and spot-checking, though it doesn't reflect what real users experience. I'd run both on a checkout: a synthetic run through the payment flow every few minutes tells you it broke, and real-user data tells you for whom.
+
+At PagBank I used New Relic and Splunk for monitoring.
+
+## Regression is the cheapest uptime
+
+A release is the one cause of downtime a frontend team controls directly, so not shipping the change that breaks the main flow is the cheapest uptime there is. At PagBank I set up a regression strategy for this.
+
+Martin Fowler's [practical test pyramid](https://martinfowler.com/articles/practical-test-pyramid.html) is a good frame for what to include. A bug found once should get a low-level test, which then works as a regression test for the future. End-to-end tests are slow, need a lot of maintenance, and can be flaky, so he suggests keeping them to a bare minimum. For a checkout, that minimum is the one path where a failure costs the most: reach the page, fill the form, pay.
+
+The two ideas fit together. The same small set of end-to-end tests can run before release and again against production as the synthetic check, with the rest of the coverage lower down, where it is cheap to run on every commit.

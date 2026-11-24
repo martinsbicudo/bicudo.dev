@@ -1,0 +1,30 @@
+---
+title: "Canonicalize Before You Check"
+date: "2027-02-16"
+description: "A permission check that compares path strings can be walked around. Resolve the path first, the way the file system does."
+coverImage: '/images/blog/canonicalize-before-you-check.webp'
+---
+
+On a Mac, `~/Documents` and `/Users/me/documents` can be the same folder. A permission check that compares those two strings sees two different paths.
+
+That matters in the desktop app I'm building, which lets AI coding agents read and write files. It keeps a list of protected paths, such as `~/.ssh`, and a list of folders an agent may write in. Every tool call that carries a path is checked against those lists, and a check that matches strings can be sidestepped without anything clever.
+
+## Same file, different spelling
+
+The [OWASP page on path traversal](https://owasp.org/www-community/attacks/Path_Traversal) describes the classic version: `../` sequences, and encoded variants of them, that walk out of the directory a program meant to confine you to. Its advice for the case where user input must reach a file API is to normalize the input first.
+
+The Mac adds spellings that look nothing like `..`. A Mac volume can be case-insensitive, and the system has a [volume property](https://developer.apple.com/documentation/foundation/nsurlvolumesupportscasesensitivenameskey) to tell which, so on one of those `~/.SSH/x` and `~/.ssh/x` are the same file. Unicode makes the same point: the same accented name can be stored composed (NFC) or decomposed (NFD), and a byte comparison of the two says they differ. `/etc` is a symlink to `/private/etc`, so a saved `/etc` and its real location disagree. Then there are plain symlinks, and a new file under a symlinked parent that points at a protected folder. [CWE-178](https://cwe.mitre.org/data/definitions/178.html), improper handling of case sensitivity, is the name for the case part: a product that doesn't account for case differences when determining a resource's properties, with inconsistent results.
+
+## Resolve first, then match
+
+The rule in the app is that every path in a tool call is resolved before any rule sees it. `~` and `..` are expanded, symlinks are followed to their real target, and case is folded the way APFS compares names. The protected-path check, the in-folder check and the check for files that run code later all match the resolved path.
+
+For an existing path the app calls `realpath` and confirms with `fcntl(F_GETPATH)`, after an `O_NOFOLLOW` open where possible. For a new file it resolves the parent, requires that the last component isn't `..` or an existing symlink, and appends it. Comparisons use the volume's case sensitivity, read with `pathconf` rather than assumed, and Unicode normalisation on both sides.
+
+When a path can't be resolved, the answer is never "allow". If it could be protected, it's blocked, and otherwise it's asked about. The planned tests for this include `~/.SSH/x`, the NFC and NFD forms of a protected name, and a new file under a symlinked parent that points at a protected root. Each of them has to resolve to the protected path.
+
+## It applies to saved folders too
+
+The same idea covers folders I save for an agent. A saved folder is validated again every time a run starts, not only when I saved it. The canonical path has to equal the stored one component by component, so a folder that became a symlink since I saved it is reported as changed instead of trusted. The same goes for data inside the app's own folder: both sides are canonicalized before the "is it inside" test, because that folder is often not canonical on macOS itself (`/var` and `/tmp` are symlinks).
+
+Two more aliases needed their own handling. `/.nofollow`, `/.resolve` and `/.vol` are kernel aliases of `/`, and a tool-call path that goes through one is treated as protected with an unresolved location. And `/System/Volumes/Data/<x>` is the same file as `/<x>` for a fixed list of firmlinks, so the policy folds it back to `/<x>` before it matches anything.

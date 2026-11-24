@@ -1,0 +1,32 @@
+---
+title: "\"This Email Is Already Registered\""
+date: "2027-02-18"
+description: "Signup, login and password reset messages can each tell a stranger whether someone has an account. What OWASP recommends, and what I did in my own auth code."
+coverImage: '/images/blog/email-already-registered.webp'
+---
+
+"This email is already registered" tells a stranger who your customers are.
+
+Type an address into a signup form. If the answer is "already in use", you've learned that person has an account, without logging in as anyone. Repeat with a list of addresses and you have a list of users of that service, which helps anyone targeting those users with phishing or password guessing. A clinic, a dating site or a competitor's product make the leak worse, because having an account says something by itself.
+
+This is called account enumeration, and it hides in three places.
+
+## Where it leaks
+
+Login is the obvious one. "No such user" and "wrong password" are two different messages, so one of them confirms the account. [OWASP's Authentication Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Authentication_Cheat_Sheet.html) lists "Login failed, invalid user ID" as an incorrect response and "Login failed; Invalid user ID or password" as the correct one.
+
+Password reset is the same. "This email address doesn't exist in our database" is on OWASP's incorrect list. The correct version reads: "If that email address is in our database, we will send you an email to reset your password."
+
+Registration is the awkward one, because the user does need to hear something. OWASP's answer is to say the same thing every time: "A link to activate your account has been emailed to the address provided." If the address already has an account, the email that arrives can say so. Only the owner of the mailbox sees it, and the person typing doesn't.
+
+The message isn't the only channel. The cheat sheet warns that response time can enumerate users, when "the processing time can be significantly different according to the case". A login that finds no user can return right away. One that finds a user has to run a password hash, which is deliberately slow. OWASP's remedy is to run the same work on every request. Its [Forgot Password Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Forgot_Password_Cheat_Sheet.html) repeats the point for reset: return a consistent message and a consistent response time, for example by not taking a quick exit when the account is missing.
+
+## What I did
+
+In the dashboard app for the payments API, login always runs the password hash. When no user matches, it verifies against a fixed dummy hash, so a missing email costs the same computation as a wrong password. Without it the two cases differ in wall-clock time even though the message is identical.
+
+The reset endpoint answers with the same 200 for any well-formed address. The lookup, the token insert and the email all happen after the response has gone out, so an existing account doesn't answer measurably slower than a missing one. The only 429 it can return is the per-IP limit, which is checked before the address is even looked at. The per-address limits run inside that after-the-response work.
+
+Signup's first step, `POST /signup`, answers 202 with "Check your email for a link to finish signing up" no matter what the address is. The "already exists" error exists, but only on the last step, after the person has opened the link from their inbox, which proves they control the mailbox.
+
+I didn't always get there. An earlier version of the API's own signup returned `422 email_taken`, and I kept it on purpose. My reasoning in the notes: it was throttled, login already gave a uniform answer, and a generic signup response wouldn't close much while signup also issued a session immediately, since anyone could tell from a follow-up login whether the account existed. Reset was where closing the leak was worth the effort, so that's where I did it. Signup has since moved out of that API.
