@@ -12,7 +12,8 @@
     "lint:fix": "biome check --write .",
     "format": "biome format --write .",
     "banners": "python3 scripts/banners/build.py",
-    "prepare": "husky"
+    "prepare": "husky",
+    "test": "node --test \"utils/**/*.test.mjs\""
   },
   "dependencies": {
     "date-fns": "^4.4.0",

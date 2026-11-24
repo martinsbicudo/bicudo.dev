@@ -1,4 +1,5 @@
 import * as blogPosts from '~/utils/blog-posts'
+import { utcDay } from '~/utils/post-schedule'
 
 export const getStaticProps = async () => {
   const posts = blogPosts.getAllPosts([
@@ -12,7 +13,7 @@ export const getStaticProps = async () => {
   ])
 
   return {
-    props: { posts },
+    props: { posts, builtOn: utcDay(new Date()) },
   }
 }
 

@@ -10,7 +10,7 @@ import Schedule from './Schedule'
 import SideProjectList from './SideProjectList'
 import * as S from './styles'
 
-const Home = ({ posts }: HomeProps) => {
+const Home = ({ posts, builtOn }: HomeProps) => {
   const pageTitle = `${PERSON.NAME} | Senior Frontend Engineer`
   const description =
     'Victor Bicudo is a senior frontend engineer and co-founder of Klap. Notes on building products, AI and developer experience.'
@@ -40,7 +40,7 @@ const Home = ({ posts }: HomeProps) => {
           </S.HomeTop>
           <S.HomeBottom>
             <OpenSourceList />
-            <PostList posts={posts} />
+            <PostList posts={posts} builtOn={builtOn} />
             <S.HomeFooterCopyright>
               <Copyright />
             </S.HomeFooterCopyright>
