@@ -1,14 +1,14 @@
 const OPEN_SOURCE = {
   PROJECTS: [
     {
-      name: 'vitek-plugin',
-      url: 'https://www.npmjs.com/package/vitek-plugin',
-      description: 'Vite plugin for file-based HTTP API generation',
+      name: 'glean',
+      url: 'https://github.com/martinsbicudo/glean',
+      description: 'Language flashcards for macOS with an AI tutor',
     },
     {
-      name: 'promise-with-events',
-      url: 'https://www.npmjs.com/package/promise-with-events',
-      description: 'Simple lib to use promises with events',
+      name: 'murmur',
+      url: 'https://github.com/martinsbicudo/murmur',
+      description: 'Local meeting notes with on-device transcription',
     },
   ],
 }
