@@ -6,6 +6,9 @@ const nextConfig = {
     styledComponents: true,
   },
   turbopack: {},
+  outputFileTracingIncludes: {
+    '/sitemap.xml': ['./posts/**/*'],
+  },
 }
 
 export default nextConfig
