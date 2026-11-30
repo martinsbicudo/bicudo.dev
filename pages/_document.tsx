@@ -9,7 +9,7 @@ import Document, {
 
 import { ServerStyleSheet } from 'styled-components'
 
-import { PERSON } from '~/constants'
+import { PERSON, SITE } from '~/constants'
 
 class CustomDocument extends Document {
   static async getInitialProps(
@@ -37,13 +37,12 @@ class CustomDocument extends Document {
 
   render() {
     return (
-      <Html>
+      <Html lang={SITE.LANGUAGE}>
         <Head>
           <meta charSet="utf-8" />
           <link rel="icon" href="/images/favicon.ico" sizes="any" />
           <link rel="icon" href="/images/favicon.svg" type="image/svg+xml" />
           <link rel="apple-touch-icon" href="/images/apple-touch-icon.png" />
-          <meta name="lang" content={this.props.locale} />
           <meta name="author" content={PERSON.NAME} />
           <meta property="og:site_name" content={PERSON.NAME} />
           <meta name="twitter:card" content="summary_large_image" />

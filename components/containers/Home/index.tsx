@@ -1,6 +1,7 @@
 import { Copyright, Head, Socials } from '@Commons'
 
-import { PERSON, SITE } from '~/constants'
+import { PERSON, SHARE_CAPTIONS, SITE } from '~/constants'
+import { homeSchema } from '~/utils/structured-data'
 
 import Header from './Header'
 import { HomeProps } from './interface'
@@ -22,6 +23,8 @@ const Home = ({ posts, builtOn }: HomeProps) => {
         description={description}
         url={SITE.DOMAIN}
         shareImage="/images/share/home.jpg"
+        shareImageAlt={SHARE_CAPTIONS.home}
+        structuredData={homeSchema()}
       />
       <S.Home>
         <S.HomeContainer>

@@ -7,7 +7,7 @@ import {
   TbMail,
 } from 'react-icons/tb'
 
-import { HOME } from '~/constants'
+import { HOME, PERSON } from '~/constants'
 
 import { SocialsProps } from './interface'
 import * as S from './styles'
@@ -23,7 +23,7 @@ const Socials = ({
       <S.SocialsLinks>
         <li>
           <S.SocialsLink
-            href="https://www.linkedin.com/in/martinsbicudo"
+            href={PERSON.PROFILES.LINKEDIN}
             target="_blank"
             rel="noreferrer"
           >
@@ -33,7 +33,7 @@ const Socials = ({
         </li>
         <li>
           <S.SocialsLink
-            href="https://github.com/martinsbicudo"
+            href={PERSON.PROFILES.GITHUB}
             target="_blank"
             rel="noreferrer"
           >

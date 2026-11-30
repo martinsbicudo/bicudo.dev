@@ -3,5 +3,9 @@ export interface HeadProps {
   description: string
   url: string
   shareImage: string
+  shareImageAlt: string
   type?: 'website' | 'article'
+  publishedTime?: string
+  structuredData?: object
+  noIndex?: boolean
 }

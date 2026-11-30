@@ -1,4 +1,5 @@
 import html
+import json
 import os
 import re
 import sys
@@ -81,8 +82,18 @@ def build_home():
            os.path.join(ROOT, 'public', 'images', 'share', 'home.jpg'), (SHARE_W, SHARE_H), 'JPEG', 88)
 
 
+def write_captions():
+    captions = {'home': 'Victor Bicudo · ' + fig_home()[1]}
+    captions.update({slug: fig()[1] for slug, fig in FIGS.items()})
+    path = os.path.join(ROOT, 'constants', 'share_captions.json')
+    with open(path, 'w') as f:
+        json.dump({k: html.unescape(v) for k, v in captions.items()}, f, ensure_ascii=False, indent=2)
+        f.write('\n')
+
+
 if __name__ == '__main__':
     only = sys.argv[1:]
+    write_captions()
     if not only or 'home' in only:
         build_home()
         print('home')

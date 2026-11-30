@@ -1,13 +1,9 @@
 import NextImage from 'next/image'
 
-const Logo = () => (
-  <NextImage
-    src="/images/logo.svg"
-    title="logo"
-    alt="logo"
-    width="26"
-    height="26"
-  />
+import { LogoProps } from './interface'
+
+const Logo = ({ alt = '' }: LogoProps) => (
+  <NextImage src="/images/logo.svg" alt={alt} width="26" height="26" />
 )
 
 export default Logo

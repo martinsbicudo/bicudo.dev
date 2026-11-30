@@ -7,8 +7,9 @@ import { MDXRemote } from 'next-mdx-remote'
 import { TbArrowLeft } from 'react-icons/tb'
 import { readingTime } from 'reading-time-estimator'
 
-import { PERSON, POST } from '~/constants'
-import { getDomainWithLocale } from '~/utils'
+import { PERSON, POST, SHARE_CAPTIONS, SITE } from '~/constants'
+import { getPostUrl } from '~/utils'
+import { blogPostingSchema } from '~/utils/structured-data'
 
 import Footer from './Footer'
 import { PostProps } from './interface'
@@ -20,6 +21,8 @@ const Post = ({ post }: PostProps) => {
   if (!router.isFallback && !post?.slug) return <ErrorPage statusCode={404} />
 
   const pageTitle = `${post.title} | ${PERSON.NAME}`
+  const url = getPostUrl(post.slug)
+  const shareImage = `/images/share/${post.slug}.jpg`
   const date = format(new Date(`${post.date}:00:00:00`), 'dd LLL yyyy')
 
   const getReadTime = () => {
@@ -32,15 +35,24 @@ const Post = ({ post }: PostProps) => {
       <Head
         title={pageTitle}
         description={post.description}
-        url={getDomainWithLocale(post.slug)}
-        shareImage={`/images/share/${post.slug}.jpg`}
+        url={url}
+        shareImage={shareImage}
+        shareImageAlt={SHARE_CAPTIONS[post.slug] ?? post.title}
         type="article"
+        publishedTime={post.date}
+        structuredData={blogPostingSchema({
+          title: post.title,
+          description: post.description,
+          date: post.date,
+          url,
+          image: `${SITE.DOMAIN}${shareImage}`,
+        })}
       />
       <S.Post>
         <S.PostHeader>
           <S.PostLogoBox>
             <Link href="/">
-              <Logo />
+              <Logo alt={POST.LOGO_ALT} />
             </Link>
           </S.PostLogoBox>
           <S.PostDate>
