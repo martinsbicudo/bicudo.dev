@@ -1,4 +1,5 @@
 export { default as HOME } from './home'
+export { default as NOT_FOUND } from './not_found'
 export { default as OPEN_SOURCE } from './open_source'
 export { default as PERSON } from './person'
 export { default as POST } from './post'
