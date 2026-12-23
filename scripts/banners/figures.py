@@ -1,4 +1,4 @@
-from svg import INK, KLAP, MUTED, PANEL, PAPER, bar, check, circ, klap, ln, logo, p, panel, pill, t
+from svg import INK, KLAP, MUTED, PANEL, PAPER, VERID_LIGHT, bar, check, circ, klap, ln, logo, p, panel, pill, t, verid
 
 
 def fig_hello_world():
@@ -587,6 +587,40 @@ def fig_fake_recruiters():
     return out, 'Read it before you run it'
 
 
+def fig_open_standards():
+    x, y, w, row = 250, 218, 700, 58
+    cols = [x + 62, x + 86, x + 420]
+    out = verid(x, 150, 38)
+    out += t(x + 76, 176, 'permission.dmn', size=17, weight=600)
+    out += t(x + w, 176, '1 rule changed', size=14, fill=MUTED, anchor='end')
+    out += panel(x, y, w, row * 4, r=14)
+    out += t(x + 31, y + 36, 'U', size=16, weight=700, anchor='middle')
+    out += t(cols[1], y + 36, 'you want to build on', size=14, fill=MUTED)
+    out += t(cols[2], y + 36, 'permission', size=14, fill=MUTED)
+    rows = [
+        ('1', "someone's code", 'ask the owner', 'same'),
+        ('2', 'an open standard', 'ask a vendor', 'removed'),
+        ('2', 'an open standard', 'not needed', 'added'),
+    ]
+    for i, (number, subject, answer, state) in enumerate(rows):
+        top = y + row * (i + 1)
+        base = top + 36
+        color = MUTED if state == 'removed' else PAPER
+        if state == 'added':
+            out += f'<path d="M{x} {top} h{w} v{row - 14} a14 14 0 0 1 -14 14 h-{w - 28} a14 14 0 0 1 -14 -14 Z" fill="{VERID_LIGHT}" opacity="0.24"/>'
+            out += t(x - 24, base, '+', size=20, weight=700, fill=VERID_LIGHT, anchor='middle')
+        if state == 'removed':
+            out += t(x - 24, base, '-', size=20, weight=700, fill=MUTED, anchor='middle')
+            out += ln(cols[2], base - 5, cols[2] + 122, base - 5, sw=1.5, op=0.7)
+        out += ln(x, top, x + w, top, sw=1.5, op=0.14)
+        out += t(x + 31, base, number, size=15, fill=MUTED, anchor='middle')
+        out += t(cols[1], base, subject, size=17, fill=color, weight=600)
+        out += t(cols[2], base, answer, size=17, fill=color, weight=700 if state == 'added' else 500)
+    out += ln(cols[0], y, cols[0], y + row * 4, sw=1.5, op=0.14)
+    out += ln(cols[2] - 24, y, cols[2] - 24, y + row * 4, sw=1.5, op=0.3)
+    return out, 'No permission needed'
+
+
 def fig_home():
     out = ''
     cards = [(720, 130, -6, 0.45), (760, 155, -2, 0.7), (800, 180, 3, 1)]
@@ -638,4 +672,5 @@ FIGS = {
     'meeting-notes-on-device': fig_murmur,
     'stablecoins-engineering-questions': fig_stablecoins_questions,
     'fake-recruiters-malware': fig_fake_recruiters,
+    'open-standards-are-not-corporate-property': fig_open_standards,
 }

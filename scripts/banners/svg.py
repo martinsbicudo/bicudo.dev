@@ -3,6 +3,8 @@ PANEL = '#161616'
 PAPER = '#f4f4f5'
 MUTED = '#8f8f96'
 KLAP = '#d9d4cb'
+VERID_LIGHT = '#1d9e75'
+VERID_DARK = '#0f6e56'
 
 LOGO = 'M64 36 L200 96 L104 128 L200 160 L64 220 Z'
 KLAP_SIDE = 'M91.34 65.82 L97.16 62.47 L111.9 70.98 L101.55 76.95 Z M70.01 78.14 L91.34 65.82 L101.55 76.95 L70.01 95.16 Z M70.44 220.85 L70.01 220.6 L70.01 109.99 L84.75 127.01 L84.75 188.42 Z M70.01 109.99 L70.01 95.16 L84.75 86.65 L84.75 127.01 Z M84.75 229.11 L70.44 220.85 L73.2 214.58 L84.75 201.25 Z M73.2 214.58 L84.75 188.42 L84.75 201.25 Z M119.15 66.79 L129.23 43.95 L155.15 28.98 L145.06 51.83 Z M155.15 28.98 L163.78 24 L178.52 32.51 L145.06 51.83 Z M121.9 65.2 L145.06 51.83 L123.43 100.82 L121.9 99.14 Z'
@@ -29,6 +31,11 @@ def logo(x, y, h, fill=PAPER):
 def klap(x, y, h, fill=KLAP):
     s = h / 208
     return f'<g transform="translate({x} {y}) scale({s}) translate(-70 -24)" fill="{fill}"><path d="{KLAP_SIDE}"/><path d="{KLAP_FACE}"/></g>'
+
+
+def verid(x, y, h):
+    s = h / 110
+    return f'<g transform="translate({x} {y}) scale({s}) translate(-39 -70)"><path fill="{VERID_LIGHT}" d="M39 70 H78 Q82 70 84 75 L128 180 H88 L44 77 Z"/><path fill="{VERID_DARK}" d="M172 70 H211 L168 180 H128 L172 76 Z"/></g>'
 
 
 def t(x, y, s, size=14, anchor='start', weight=500, fill=PAPER, mono=True, op=1, extra=''):
