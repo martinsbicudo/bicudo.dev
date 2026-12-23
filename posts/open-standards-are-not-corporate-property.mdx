@@ -1,0 +1,42 @@
+---
+title: "Open Standards Aren't Corporate Property"
+date: "2026-12-24"
+description: "I published open-source tools for DMN and got DMCA notices, then a lawsuit in US federal court. The case is now dismissed. Here is what I argued, and why it matters for anyone building on an open standard."
+coverImage: '/images/blog/open-standards-are-not-corporate-property.webp'
+---
+
+This year I published open-source tools for comparing and analyzing DMN models. I got a series of DMCA notices for it, and then a lawsuit in US federal court.
+
+The case has now been dismissed, so I can write about it.
+
+## What DMN is
+
+[DMN](https://www.omg.org/dmn/) (Decision Model and Notation) is a standard for writing down business decisions, such as who gets a loan or which discount applies. The Object Management Group publishes it, and the specification is open. Any company can read it and build an editor, a parser or an engine for it without asking anyone.
+
+That matters to the people who use it. A decision table written in one tool should open in another, and if a vendor gets worse or more expensive, you can take your models and leave.
+
+My project, Veridtools, is a set of small TypeScript packages for working with those files. One of them is a semantic diff. DMN files are XML, so a normal text diff is full of noise when an editor moves things around. A semantic diff reads both versions as decisions and tells you which rule changed, and whether the change can break something.
+
+## What the dispute was about
+
+The other side's position was that some of what I had implemented was their trade secret.
+
+From the outside it probably looked like an ordinary intellectual property dispute. I saw it differently, because I knew what the code did. It parsed a public file format, matched elements between two versions and listed the differences. Comparing two trees is an old computer science problem, and the shape of these trees is described in a public document.
+
+## Prior art
+
+My defense started here. Before I wrote any of this, comparing DMN models was already a known problem with public solutions.
+
+The clearest example is [dmn-js-differ](https://github.com/bpmn-io/dmn-js-differ), from the bpmn.io team. It describes itself as "a semantic differ for DMN 1.3 files", and its first commits are from October 2024. Other community projects had worked on the same problem. Anyone could find them and read the code.
+
+A company can own the code it writes. I don't think it can own the idea of comparing two files in a format that's open to everyone. If it could, an independent tool for an open standard would last until the first vendor objected.
+
+It took months of technical forensics and legal filings to make that case, for packages I was giving away.
+
+## What happens now
+
+The lawsuit is over, and I'm still working on Veridtools. The repositories are still offline today. I'm already in the process of getting them released, and I'll have news early next year.
+
+I want decision models to be easy to audit with tools nobody has to buy. That gets more important as AI starts to write and edit the rules, because someone still has to check what changed.
+
+The [public docket](https://www.pacermonitor.com/case/64779611) is there for anyone who wants the legal details.
